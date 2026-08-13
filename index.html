@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FocusGuard Panel</title>
+<style>
+  :root{--bg:#0e0e10;--surface:#18181c;--surface2:#222228;--border:#2e2e38;--accent:#00e07a;--accent-dim:#00e07a22;--danger:#ff4d6d;--danger-dim:#ff4d6d1a;--text:#e8e8f0;--muted:#888899}
+  *{box-sizing:border-box}
+  body{background:var(--bg);color:var(--text);font-family:sans-serif;margin:0;padding:1.5rem;min-height:100vh}
+  h1{font-size:1.2rem;margin:0}
+  .sub{color:var(--muted);font-size:0.8rem;margin-top:2px}
+  .header{display:flex;align-items:center;gap:1rem;margin-bottom:1.5rem;flex-wrap:wrap}
+  .pill{margin-left:auto;padding:0.3rem 0.8rem;border-radius:999px;font-size:0.75rem;font-weight:700;text-transform:uppercase}
+  .pill.on{background:var(--accent-dim);color:var(--accent);border:1px solid var(--accent)}
+  .pill.off{background:var(--danger-dim);color:var(--danger);border:1px solid var(--danger)}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:1.2rem;margin-bottom:1rem}
+  .row{display:flex;align-items:center;gap:0.8rem;padding:0.6rem 0;border-bottom:1px solid var(--border)}
+  .row:last-child{border-bottom:none}
+  .row .name{flex:1}
+  .bar{height:6px;background:var(--surface2);border-radius:4px;overflow:hidden;margin-top:4px}
+  .bar-fill{height:100%;background:var(--accent)}
+  .bar-fill.over{background:var(--danger)}
+  input[type=number]{width:70px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:0.3rem}
+  input[type=text]{background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:0.4rem}
+  button{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:0.4rem 0.8rem;color:var(--text);cursor:pointer}
+  button.primary{background:var(--accent);color:#000;border-color:var(--accent);font-weight:700}
+  button.danger{border-color:var(--danger);color:var(--danger)}
+  .addrow{display:flex;gap:0.5rem;margin-top:0.8rem;flex-wrap:wrap}
+  .muted{color:var(--muted);font-size:0.8rem}
+  .toast{position:fixed;bottom:1.5rem;right:1.5rem;background:var(--surface);border:1px solid var(--accent);color:var(--accent);padding:0.6rem 1.2rem;border-radius:10px;opacity:0;transition:.3s;pointer-events:none}
+  .toast.show{opacity:1}
+  #loginView{display:flex;align-items:center;justify-content:center;min-height:80vh}
+  #loginView form{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:2rem;width:280px}
+  #loginView h1{margin-bottom:1rem}
+  #loginView input{width:100%;margin-bottom:1rem;text-transform:uppercase}
+  #loginView input#pin{text-transform:none}
+  #loginView button{width:100%}
+  .err{color:var(--danger);font-size:0.85rem;margin-bottom:1rem}
+  #dashView{display:none}
+</style>
+</head>
+<body>
+
+<div id="loginView">
+  <form id="loginForm">
+    <h1>FocusGuard Panel</h1>
+    <div class="err" id="loginErr" style="display:none">Hatali kod veya PIN</div>
+    <input type="text" id="acctCode" placeholder="Hesap kodu" autocomplete="off">
+    <input type="password" id="pin" placeholder="PIN" autofocus>
+    <button class="primary" type="submit">Giris</button>
+  </form>
+</div>
+
+<div id="dashView">
+  <div class="header">
+    <div><h1>FocusGuard</h1><div class="sub" id="deviceInfo">yukleniyor...</div></div>
+    <div class="pill" id="statusPill">...</div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <div class="name">Genel Duraklat</div>
+      <button id="pauseBtn" onclick="togglePause()">...</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sub" style="margin-bottom:0.8rem">GUNLUK SURE LIMITLERI</div>
+    <div id="budgetList"></div>
+    <div class="addrow">
+      <input type="text" id="newSite" placeholder="site (orn: reddit.com)">
+      <input type="text" id="newLabel" placeholder="etiket">
+      <input type="number" id="newLimit" placeholder="dk" value="30" min="0">
+      <button class="primary" onclick="addBudget()">+ Ekle</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sub" style="margin-bottom:0.8rem">YOUTUBE KANAL KURALLARI</div>
+    <div class="muted" style="margin-bottom:0.8rem">Kanalın <b>görünen adını</b> girin (kanal sayfasında büyük yazan isim, @kullaniciadi değil — örn. @cnklgl'nin görünen adı "Flu"). Eşleşen kanal, genel YouTube limiti yerine kendi limitini kullanır. Limit 0 = tamamen engȇlli.</div>
+    <div id="channelList"></div>
+    <div class="addrow">
+      <input type="text" id="newChannel" placeholder="kanal adi (orn: MrBeast)">
+      <input type="text" id="newChannelLabel" placeholder="etiket (opsiyonel)">
+      <input type="number" id="newChannelLimit" placeholder="dk" value="0" min="0">
+      <button class="primary" onclick="addChannel()">+ Ekle</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sub" style="margin-bottom:0.8rem">SON KURCALAMA OLAYLARI</div>
+    <div id="tamperList" class="muted">yok</div>
+  </div>
+
+  <div class="card">
+    <div class="sub" style="margin-bottom:0.8rem">PIN DEGISTIR</div>
+    <div class="addrow">
+      <input type="password" id="newPin" placeholder="yeni PIN (en az 4 karakter)">
+      <input type="password" id="newPin2" placeholder="yeni PIN (tekrar)">
+      <button class="primary" onclick="changePin()">Degistir</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+var BASE = 'https://mskrwmdquxiyrulywlde.supabase.co/functions/v1/dashboard';
+var state = null;
+var accountCode = getHashAccountCode();
+
+function getHashAccountCode() {
+  var m = /acct=([A-Za-z0-9]+)/.exec(window.location.hash || '');
+  return m ? m[1].toUpperCase() : null;
+}
+
+function tokenKey(code) {
+  return 'fg_token_' + code;
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function api(path, opts) {
+  opts = opts || {};
+  var headers = Object.assign({'Content-Type':'application/json'}, opts.headers || {});
+  var token = accountCode ? localStorage.getItem(tokenKey(accountCode)) : null;
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+  opts.headers = headers;
+  return fetch(BASE + path, opts);
+}
+
+function showLogin(msg) {
+  document.getElementById('loginView').style.display = 'flex';
+  document.getElementById('dashView').style.display = 'none';
+  if (msg) {
+    var el = document.getElementById('loginErr');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+}
+
+function showDashboard() {
+  document.getElementById('loginView').style.display = 'none';
+  document.getElementById('dashView').style.display = 'block';
+}
+
+if (accountCode) {
+  document.getElementById('acctCode').style.display = 'none';
+} else {
+  document.getElementById('acctCode').style.display = 'block';
+}
+
+document.getElementById('loginForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var code = accountCode || document.getElementById('acctCode').value.trim().toUpperCase();
+  var pin = document.getElementById('pin').value;
+  if (!code) { showLogin('Hesap kodu gerekli'); return; }
+  accountCode = code;
+  api('/login', { method: 'POST', body: JSON.stringify({ account_code: code, pin: pin }) }).then(function (res) {
+    if (!res.ok) { showLogin('Hatali kod veya PIN'); return; }
+    return res.json().then(function (data) {
+      localStorage.setItem(tokenKey(code), data.token);
+      showDashboard();
+      load();
+    });
+  });
+});
+
+function load() {
+  api('/api/state').then(function (res) {
+    if (res.status === 401) {
+      if (accountCode) localStorage.removeItem(tokenKey(accountCode));
+      showLogin();
+      return null;
+    }
+    return res.json();
+  }).then(function (s) {
+    if (!s) return;
+    state = s;
+    render();
+  });
+}
+
+function render() {
+  document.getElementById('statusPill').textContent = state.paused ? 'DURAKLATILDI' : 'AKTIF';
+  document.getElementById('statusPill').className = 'pill ' + (state.paused ? 'off' : 'on');
+  document.getElementById('pauseBtn').textContent = state.paused ? 'Devam Ettir' : 'Duraklat (30 dk)';
+
+  var ds = state.device_status;
+  var lastSeen = (ds && ds.last_seen) ? new Date(ds.last_seen).toLocaleString('tr-TR') : 'hic baglanmadi';
+  document.getElementById('deviceInfo').textContent = 'Hesap: ' + accountCode + ' - ' + ((ds && ds.hostname) || 'cihaz') + ' - son gorulme: ' + lastSeen;
+
+  var list = document.getElementById('budgetList');
+  var budgets = state.budgets || [];
+  if (budgets.length === 0) {
+    list.innerHTML = '<div class="muted">Henuz site eklenmedi</div>';
+  } else {
+    list.innerHTML = budgets.map(function (b) {
+      var pct = b.daily_limit_minutes > 0 ? Math.min(100, Math.round((b.minutes_used_today / b.daily_limit_minutes) * 100)) : 100;
+      var over = b.minutes_used_today >= b.daily_limit_minutes;
+      var q = "'";
+      return '' +
+        '<div class="row"><div class="name">' +
+        '<div>' + esc(b.label || b.site_pattern) + ' <span class="muted">(' + esc(b.site_pattern) + ')</span></div>' +
+        '<div class="bar"><div class="bar-fill ' + (over ? 'over' : '') + '" style="width:' + pct + '%"></div></div>' +
+        '<div class="muted">' + b.minutes_used_today.toFixed(1) + ' / ' + b.daily_limit_minutes + ' dk</div>' +
+        '</div>' +
+        '<input type="number" min="0" value="' + b.daily_limit_minutes + '" onchange="updateLimit(' + q + esc(b.site_pattern) + q + ', this.value)">' +
+        '<button class="danger" onclick="removeBudget(' + q + esc(b.site_pattern) + q + ')">Sil</button>' +
+        '</div>';
+    }).join('');
+  }
+
+  var clist = document.getElementById('channelList');
+  var channels = state.channel_rules || [];
+  if (channels.length === 0) {
+    clist.innerHTML = '<div class="muted">Henuz kanal kurali eklenmedi</div>';
+  } else {
+    clist.innerHTML = channels.map(function (c) {
+      var pct = c.daily_limit_minutes > 0 ? Math.min(100, Math.round((c.minutes_used_today / c.daily_limit_minutes) * 100)) : 100;
+      var over = c.minutes_used_today >= c.daily_limit_minutes;
+      var q = "'";
+      return '' +
+        '<div class="row"><div class="name">' +
+        '<div>' + esc(c.label || c.channel_match) + ' <span class="muted">(' + esc(c.channel_match) + ')</span></div>' +
+        '<div class="bar"><div class="bar-fill ' + (over ? 'over' : '') + '" style="width:' + pct + '%"></div></div>' +
+        '<div class="muted">' + c.minutes_used_today.toFixed(1) + ' / ' + c.daily_limit_minutes + ' dk</div>' +
+        '</div>' +
+        '<input type="number" min="0" value="' + c.daily_limit_minutes + '" onchange="updateChannelLimit(' + q + esc(c.channel_match) + q + ', this.value)">' +
+        '<button class="danger" onclick="removeChannel(' + q + esc(c.channel_match) + q + ')">Sil</button>' +
+        '</div>';
+    }).join('');
+  }
+
+  var tlist = document.getElementById('tamperList');
+  var tamper = state.tamper_events || [];
+  if (tamper.length === 0) {
+    tlist.innerHTML = 'yok';
+  } else {
+    tlist.innerHTML = tamper.map(function (t) {
+      return '<div>' + new Date(t.created_at).toLocaleString('tr-TR') + ' - ' + esc(t.event_type) + ' ' + (t.detail ? '(' + esc(t.detail) + ')' : '') + '</div>';
+    }).join('');
+  }
+}
+
+function togglePause() {
+  api('/api/pause', { method: 'POST', body: JSON.stringify({ paused: !state.paused, minutes: 30 }) }).then(function () {
+    showToast('Kaydedildi');
+    load();
+  });
+}
+
+function addBudget() {
+  var site = document.getElementById('newSite').value.trim();
+  var label = document.getElementById('newLabel').value.trim();
+  var limit = parseInt(document.getElementById('newLimit').value, 10);
+  if (isNaN(limit)) limit = 30;
+  if (!site) return;
+  api('/api/budgets', { method: 'POST', body: JSON.stringify({ site_pattern: site, label: label, daily_limit_minutes: limit }) }).then(function () {
+    document.getElementById('newSite').value = '';
+    document.getElementById('newLabel').value = '';
+    showToast('Eklendi');
+    load();
+  });
+}
+
+function addChannel() {
+  var channel = document.getElementById('newChannel').value.trim();
+  var label = document.getElementById('newChannelLabel').value.trim();
+  var limit = parseInt(document.getElementById('newChannelLimit').value, 10);
+  if (isNaN(limit)) limit = 0;
+  if (!channel) return;
+  api('/api/channels', { method: 'POST', body: JSON.stringify({ channel_match: channel, label: label, daily_limit_minutes: limit }) }).then(function () {
+    document.getElementById('newChannel').value = '';
+    document.getElementById('newChannelLabel').value = '';
+    showToast('Eklendi');
+    load();
+  });
+}
+
+function updateChannelLimit(channel, val) {
+  api('/api/channels', { method: 'POST', body: JSON.stringify({ channel_match: channel, daily_limit_minutes: parseInt(val, 10) }) }).then(function () {
+    showToast('Guncellendi');
+    load();
+  });
+}
+
+function removeChannel(channel) {
+  if (!confirm('Bu kanal kurali kaldirilsin mi?')) return;
+  api('/api/channels/delete', { method: 'POST', body: JSON.stringify({ channel_match: channel }) }).then(function () {
+    showToast('Silindi');
+    load();
+  });
+}
+
+function changePin() {
+  var pin1 = document.getElementById('newPin').value;
+  var pin2 = document.getElementById('newPin2').value;
+  if (pin1.length < 4) { showToast('PIN en az 4 karakter olmali'); return; }
+  if (pin1 !== pin2) { showToast('PIN degerleri eslesmiyor'); return; }
+  api('/api/change-pin', { method: 'POST', body: JSON.stringify({ new_pin: pin1 }) }).then(function (res) {
+    document.getElementById('newPin').value = '';
+    document.getElementById('newPin2').value = '';
+    showToast(res.ok ? 'PIN degistirildi' : 'Hata olustu');
+  });
+}
+
+function updateLimit(site, val) {
+  api('/api/budgets', { method: 'POST', body: JSON.stringify({ site_pattern: site, daily_limit_minutes: parseInt(val, 10) }) }).then(function () {
+    showToast('Guncellendi');
+    load();
+  });
+}
+
+function removeBudget(site) {
+  if (!confirm('Bu site kaldirilsin mi?')) return;
+  api('/api/budgets/delete', { method: 'POST', body: JSON.stringify({ site_pattern: site }) }).then(function () {
+    showToast('Silindi');
+    load();
+  });
+}
+
+function showToast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(function () { t.classList.remove('show'); }, 2000);
+}
+
+load();
+setInterval(load, 15000);
+</script>
+</body>
+</html>
